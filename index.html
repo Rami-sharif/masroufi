@@ -33,8 +33,9 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 #fields #priorRow{display:flex;font-size:15px;margin-top:14px;gap:7px}
 #cashNote{border-top:1px solid #edf0ea;padding-top:9px;margin-top:9px!important}
 .summary div{min-width:0}.summary b{unicode-bidi:isolate}#cash b{font-variant-numeric:tabular-nums}
+.summary div:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
 </style>
-<header><h1>مصروفي <small><span id="unit">الليرة السورية · ل.س</span></small></h1><button id="backup">نسخة احتياطية</button></header>
+<header><h1>مصروفي <small><span id="unit">دولار أمريكي · USD</span></small></h1><button id="backup">نسخة احتياطية</button></header>
 <section id="cash" aria-live="polite"><strong>المتاح للصرف هذا الشهر</strong><b id="available" dir="auto"></b><span id="equiv"></span><small id="cashNote">دخل الشهر ناقص المصروف والادخار من الدخل</small></section>
 <section class="pot"><div class="row"><strong>مدّخراتي الحالية</strong><button id="opening">الرصيد الافتتاحي ✎</button></div><b id="balance"></b><small id="split"></small><details id="history"><summary>سجل الادخار</summary><div id="deposits"></div></details></section>
 <section class="grid" id="cats"><button id="addIn">دخل</button><button id="addOut">مصروف</button><button id="addSave">ادخار</button></section>
@@ -43,9 +44,8 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <div><small>مجموع الدخل</small><b id="income"></b></div>
 <div><small>مجموع المصروف</small><b id="out"></b></div>
 <div><small>ادخار من الدخل</small><b id="saved"></b></div>
-<div><small>الدخل بعد الادخار</small><b id="remainder"></b></div>
 </section>
-<div class="row" id="fx"><button id="currency">عرض بالدولار</button><button id="exchange">سعر الصرف ⇄</button></div>
+<div class="row" id="fx"><button id="currency">اعتماد الليرة السورية</button><button id="exchange">سعر الصرف ⇄</button></div>
 <h2>سجل الشهر</h2><section id="list" class="panel"></section>
 <small>البيانات على هالجهاز فقط. صدّر نسخة قبل مسح بيانات الموقع أو تغيير الجهاز.</small>
 <dialog id="edit"><form id="form"><header><b id="title"></b><button type="button" id="closeEdit">✕</button></header>
@@ -63,12 +63,12 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <label>سعر مبيع دولار واحد بوحدة السجل<input id="rate" inputmode="decimal" placeholder="أدخل سعر المبيع"></label>
 <p><label>المبلغ بالليرة<input id="calc" inputmode="decimal" placeholder="0"></label></p><p id="result"></p>
 <button id="apply" class="dark">حفظ السعر اليدوي</button> <button id="auto">اعتماد سعر المصدر</button>
-<small>جلب السعر مجدول ٣ مرات يومياً. قد يبقى السعر نفسه عند المصدر. العرض بالدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى العمليات بعملتها الأصلية.</small></dialog>
+<small>جلب السعر مجدول ٣ مرات يومياً. قد يبقى السعر نفسه عند المصدر. الاعتماد الدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى العمليات بعملتها الأصلية.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),key='masroufi.pwa.v1',names=['مصروف','دخل','ادخار']
 const digits=s=>String(s).trim().replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/[۰-۹]/g,x=>x.charCodeAt(0)-1776)
 const raw=n=>n.toLocaleString('en-US',{maximumFractionDigits:4})
-let fx=JSON.parse(localStorage.getItem('masroufi.fx')||'{"scale":1}'),usd=false
+let fx=JSON.parse(localStorage.getItem('masroufi.fx')||'{"scale":1}'),usd=localStorage.getItem('masroufi.currency')!=='SYP'
 fx.scale=1
 function quote(){return fx.manual||fx.live}
 function rate(){return (quote()?.value||0)*fx.scale}
@@ -77,7 +77,7 @@ function exchangeInfo(){
  let q=quote(),txt=q?(fx.manual?'يدوي':'آخر سعر محفوظ • الليرة اليوم • '+q.city)+' · 1 USD = '+raw(rate())+' ل.س · وقت السعر '+new Date(q.time).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'})+(Date.now()-q.time>86400000?' · سعر قديم':''):'ما في سعر تلقائي متاح. أدخل سعر المبيع يدوياً.'
  if(q?.checked)txt+=' · آخر جلب '+new Date(q.checked).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'})+' بتوقيت سوريا'
  $('rateInfo').textContent=txt
- $('currency').textContent=usd?'عرض بالليرة':'عرض بالدولار'
+ $('currency').textContent=usd?'اعتماد الليرة السورية':'اعتماد الدولار'
  $('unit').textContent=usd?'دولار أمريكي · USD':fx.scale===100?'ليرة سورية قديمة':'ليرة سورية جديدة'
 }
 function remember(){localStorage.setItem('masroufi.fx',JSON.stringify(fx));render()}
@@ -86,7 +86,7 @@ function calc(){let a=decimal($('calc').value),r=decimal($('rate').value);$('res
 $('rate').oninput=$('calc').oninput=calc
 $('scale').onchange=()=>{$('rate').value=quote()?raw(quote().value*Number($('scale').value)).replaceAll(',',''):'';calc()}
 $('exchange').onclick=()=>{$('scale').value=fx.scale;$('scale').onchange();$('convert').showModal()}
-$('currency').onclick=()=>{if(!rate())return $('exchange').onclick();usd=!usd;render()}
+$('currency').onclick=()=>{if(!rate())return $('exchange').onclick();usd=!usd;try{localStorage.setItem('masroufi.currency',usd?'USD':'SYP')}catch{alert('تعذّر حفظ اختيار العملة على الجهاز.')}render()}
 $('apply').onclick=()=>{let n=decimal($('rate').value);if(!Number.isFinite(n)||n<=0)return alert('أدخل سعر مبيع صالح');fx.scale=+$('scale').value;fx.manual={value:n/fx.scale,time:Date.now()};remember();$('convert').close()}
 $('auto').onclick=()=>{if(!fx.live)return alert('لا يوجد سعر من المصدر حالياً. لم يتغير السعر اليدوي.');fx.scale=+$('scale').value;delete fx.manual;remember();$('convert').close()}
 const pad=n=>String(n).padStart(2,'0'),today=()=>{let d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},current=()=>today().slice(0,7) 
@@ -155,10 +155,9 @@ function render(){
  $('available').textContent=formatCash(cash,usd)
  $('equiv').textContent='≈ ⁦'+formatCash(cash,!usd)+'⁩'
  $('saved').textContent=display(saved)
- $('remainder').textContent=formatCash(income-saved,usd)
  $('balance').textContent=display(balances.SYP+balances.USD*rate())
  const breakdown=b=>[b.USD?'⁦'+money(b.USD,'USD')+'⁩':'',b.SYP?money(b.SYP,'SYP'):''].filter(Boolean).join('  +  ')
- $('split').textContent=breakdown(balances)
+ $('split').textContent=balances.SYP&&balances.USD?breakdown(balances):'≈ ⁦'+formatCash(balances.SYP+balances.USD*rate(),!usd)+'⁩'
  $('income').textContent=display(income)
  $('out').textContent=display(out)
  $('deposits').textContent=breakdown(db.base)?'الرصيد الافتتاحي · '+breakdown(db.base):deposits.length?'':'ما سجّلت مدّخرات بعد.'
