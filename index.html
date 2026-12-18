@@ -154,15 +154,15 @@ $('upload').onchange=async e=>{
 async function refresh(){
  if(document.hidden)return
  try{
- let res=await fetch('https://raw.githubusercontent.com/Rami-sharif/masroufi/main/rate.json',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)})
+ let res=await fetch('https://raw.githubusercontent.com/Rami-sharif/masroufi/main/rate.json?slot='+Math.floor(Date.now()/900000),{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)})
  if(!res.ok)throw Error()
  let q=await res.json()
  if(q.source!=='https://sp-today.com/currencies'||!Number.isFinite(q.value)||q.value<=0||!Number.isFinite(q.time)||q.time>Date.now()+300000||q.time<(fx.live?.time||0)||!Number.isFinite(q.checked)||q.checked<=(fx.live?.checked||0))return
  fx.live=q;remember()
  }catch{}
 }
-const initial={"value": 158.5, "city": "سوريا - عام", "time": 1797628298000, "source": "https://sp-today.com/currencies"}
-if(!fx.live||fx.live.time<initial.time)fx.live=initial
+const initial={"value": 158.5, "city": "سوريا - عام", "time": 1797628298000, "checked": 1797635203696, "source": "https://sp-today.com/currencies"}
+if(!fx.live||fx.live.time<initial.time||fx.live.time===initial.time&&initial.checked>(fx.live.checked||0))fx.live=initial
 let last=current();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('edit').open){if(month===last)month=current();last=current();render();refresh()}})
 render();refresh();setInterval(refresh,300000);if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 </script></html>
