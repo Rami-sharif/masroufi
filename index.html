@@ -138,8 +138,8 @@ function totals(period=month){
  const balances={...db.base},sums=[0,0,0],rows=[],deposits=[]
  db.rows.forEach((r,i)=>{
   if(r.date>today())return
-  if(r.c===2){if(!isPrior(r)&&r.date.slice(0,7)===period)sums[2]+=value(r);balances[r.u]+=r.n;deposits.push({...r,i});return}
-  if(r.date.slice(0,7)===period){sums[r.c]+=value(r);rows.push({...r,i})}
+  if(r.c===2){balances[r.u]+=r.n;deposits.push({...r,i})}
+  if(r.date.slice(0,7)===period){if(!isPrior(r))sums[r.c]+=value(r);rows.push({...r,i})}
  })
  const newest=(a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.i-a.i
  return {balances,saved:sums[2],remaining:Math.round((sums[1]-sums[0]-sums[2])*1e6)/1e6,out:sums[0],income:sums[1],rows:rows.sort(newest),deposits:deposits.sort(newest)}
@@ -161,13 +161,13 @@ function render(){
  $('income').textContent=display(income)
  $('out').textContent=display(out)
  $('deposits').textContent=breakdown(db.base)?'الرصيد الافتتاحي · '+breakdown(db.base):deposits.length?'':'ما سجّلت مدّخرات بعد.'
- $('list').textContent=rows.length?'':'لسّا ما سجّلت دخل أو مصروف بهالشهر.'
- for(let r of [...rows,...deposits]){
+ $('list').textContent=rows.length?'':'لسّا ما سجّلت عمليات بهالشهر.'
+ for(const [target,entries] of [['list',rows],['deposits',deposits]])for(const r of entries){
   let b=document.createElement('button');b.className='row item type'+r.c
   b.innerHTML='<span>'+(isPrior(r)?'ادخار سابق':names[r.c])+'<small></small></span><b></b>'
   b.querySelector('small').textContent='⁦'+r.date+(r.time?' · '+r.time:'')+'⁩'+(r.note?' · '+r.note:'')
-  b.querySelector('b').textContent=(r.c===0?'− ':'+ ')+money(r.n,r.u)
-  b.onclick=()=>openForm(r.c,r.i);$(r.c===2?'deposits':'list').append(b)
+  b.querySelector('b').textContent=(r.c===0?'− ':r.c===2&&target==='list'?(isPrior(r)?'':'− '):'+ ')+money(r.n,r.u)
+  b.onclick=()=>openForm(r.c,r.i);$(target).append(b)
  }
 }
 function number(s){
@@ -201,7 +201,7 @@ $('form').onsubmit=e=>{
 
   if(!date||date>today()||date<'1900-01-01'||!$('time').value)return $('err').textContent='تحقق من التاريخ والوقت.'
   v.rows[index<0?v.rows.length:index]={n,c:kind,...(kind===2?{prior:$('prior').checked}:{}),u:$('denom').value,note:$('note').value.trim(),date,time:$('time').value}
- if(save(v)){if(kind!==2)month=date.slice(0,7);else $('history').open=true;$('edit').close();render()}
+ if(save(v)){month=date.slice(0,7);$('edit').close();render()}
 }
 $('del').onclick=()=>{
  if(!confirm('حذف هالعملية وتعديل الرصيد؟'))return
