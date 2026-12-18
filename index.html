@@ -32,7 +32,7 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <label>سعر مبيع دولار واحد بوحدة السجل<input id="rate" inputmode="decimal" placeholder="أدخل سعر المبيع"></label>
 <p><label>المبلغ بالليرة<input id="calc" inputmode="decimal" placeholder="0"></label></p><p id="result"></p>
 <button id="apply" class="dark">حفظ السعر اليدوي</button> <button id="auto">اعتماد سعر المصدر</button>
-<small>السعر المحفوظ لا يتحدّث لحظياً. العرض بالدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى الأرقام المسجّلة بالليرة دون تغيير.</small></dialog>
+<small>جلب السعر مجدول ٣ مرات يومياً. قد يبقى السعر نفسه عند المصدر. العرض بالدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى الأرقام المسجّلة بالليرة دون تغيير.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),key='masroufi.pwa.v1',names=['مصروف','راتب فجر','راتب ZeeDimension','دخل سابق'],icons=['＋','١٥','١',''],due=[0,15,1]
 const digits=s=>String(s).trim().replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/[۰-۹]/g,x=>x.charCodeAt(0)-1776)
@@ -42,7 +42,8 @@ function quote(){return fx.manual||fx.live}
 function rate(){return (quote()?.value||0)*fx.scale}
 const fmt=n=>usd?'$'+(n/rate()).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):raw(n)
 function exchangeInfo(){
- let q=quote(),txt=q?(fx.manual?'يدوي':'آخر سعر محفوظ • الليرة اليوم • '+q.city)+' · 1 USD = '+raw(rate())+' ل.س · '+new Date(q.time).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short'})+(Date.now()-q.time>3600000?' · سعر قديم':''):'ما في سعر تلقائي متاح. أدخل سعر المبيع يدوياً.'
+ let q=quote(),txt=q?(fx.manual?'يدوي':'آخر سعر محفوظ • الليرة اليوم • '+q.city)+' · 1 USD = '+raw(rate())+' ل.س · وقت السعر '+new Date(q.time).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'})+(Date.now()-q.time>86400000?' · سعر قديم':''):'ما في سعر تلقائي متاح. أدخل سعر المبيع يدوياً.'
+ if(q?.checked)txt+=' · آخر جلب '+new Date(q.checked).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'})+' بتوقيت سوريا'
  $('source').textContent=$('rateInfo').textContent=txt
  $('currency').textContent=usd?'عرض بالليرة':'عرض بالدولار'
  $('unit').textContent=usd?'دولار أمريكي · USD':fx.scale===100?'ليرة سورية قديمة':'ليرة سورية جديدة'
@@ -156,11 +157,11 @@ async function refresh(){
  let res=await fetch('https://raw.githubusercontent.com/Rami-sharif/masroufi/main/rate.json',{cache:'no-store',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(9000)})
  if(!res.ok)throw Error()
  let q=await res.json()
- if(q.source!=='https://sp-today.com/currencies'||!Number.isFinite(q.value)||q.value<=0||!Number.isFinite(q.time)||q.time>Date.now()+300000||q.time<=(fx.live?.time||0))return
+ if(q.source!=='https://sp-today.com/currencies'||!Number.isFinite(q.value)||q.value<=0||!Number.isFinite(q.time)||q.time>Date.now()+300000||q.time<(fx.live?.time||0)||!Number.isFinite(q.checked)||q.checked<=(fx.live?.checked||0))return
  fx.live=q;remember()
  }catch{}
 }
-const initial={"value": 158.5, "city": "دمشق", "time": 1797628298000, "source": "https://sp-today.com/currencies"}
+const initial={"value": 158.5, "city": "سوريا - عام", "time": 1797628298000, "source": "https://sp-today.com/currencies"}
 if(!fx.live||fx.live.time<initial.time)fx.live=initial
 let last=current();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('edit').open){if(month===last)month=current();last=current();render();refresh()}})
 render();refresh();setInterval(refresh,300000);if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
