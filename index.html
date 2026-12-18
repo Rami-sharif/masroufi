@@ -31,8 +31,8 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <p><label>وحدة مبالغك (لا تغيّر الأرقام المحفوظة)<select id="scale"><option value="1">ليرة جديدة</option><option value="100">ليرة قديمة</option></select></label></p>
 <label>سعر مبيع دولار واحد بوحدة السجل<input id="rate" inputmode="decimal" placeholder="أدخل سعر المبيع"></label>
 <p><label>المبلغ بالليرة<input id="calc" inputmode="decimal" placeholder="0"></label></p><p id="result"></p>
-<button id="apply" class="dark">حفظ السعر اليدوي</button> <button id="auto">اعتماد التلقائي</button>
-<small>العرض بالدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى الأرقام المسجّلة بالليرة دون تغيير.</small></dialog>
+<button id="apply" class="dark">حفظ السعر اليدوي</button> <button id="auto">اعتماد سعر المصدر</button>
+<small>السعر المحفوظ لا يتحدّث لحظياً. العرض بالدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى الأرقام المسجّلة بالليرة دون تغيير.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),key='masroufi.pwa.v1',names=['مصروف','راتب فجر','راتب ZeeDimension','دخل سابق'],icons=['＋','١٥','١',''],due=[0,15,1]
 const digits=s=>String(s).trim().replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/[۰-۹]/g,x=>x.charCodeAt(0)-1776)
@@ -42,7 +42,7 @@ function quote(){return fx.manual||fx.live}
 function rate(){return (quote()?.value||0)*fx.scale}
 const fmt=n=>usd?'$'+(n/rate()).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):raw(n)
 function exchangeInfo(){
- let q=quote(),txt=q?(fx.manual?'يدوي':'الليرة اليوم • '+q.city)+' · 1 USD = '+raw(rate())+' ل.س · '+new Date(q.time).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short'})+(Date.now()-q.time>3600000?' · سعر قديم':''):'ما في سعر تلقائي متاح. أدخل سعر المبيع يدوياً.'
+ let q=quote(),txt=q?(fx.manual?'يدوي':'آخر سعر محفوظ • الليرة اليوم • '+q.city)+' · 1 USD = '+raw(rate())+' ل.س · '+new Date(q.time).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short'})+(Date.now()-q.time>3600000?' · سعر قديم':''):'ما في سعر تلقائي متاح. أدخل سعر المبيع يدوياً.'
  $('source').textContent=$('rateInfo').textContent=txt
  $('currency').textContent=usd?'عرض بالليرة':'عرض بالدولار'
  $('unit').textContent=usd?'دولار أمريكي · USD':fx.scale===100?'ليرة سورية قديمة':'ليرة سورية جديدة'
@@ -55,7 +55,7 @@ $('scale').onchange=()=>{$('rate').value=quote()?raw(quote().value*Number($('sca
 $('exchange').onclick=()=>{$('scale').value=fx.scale;$('scale').onchange();$('convert').showModal()}
 $('currency').onclick=()=>{if(!rate())return $('exchange').onclick();usd=!usd;render()}
 $('apply').onclick=()=>{let n=decimal($('rate').value);if(!Number.isFinite(n)||n<=0)return alert('أدخل سعر مبيع صالح');fx.scale=+$('scale').value;fx.manual={value:n/fx.scale,time:Date.now()};remember();$('convert').close()}
-$('auto').onclick=()=>{if(!fx.live)return alert('لا يوجد سعر تلقائي حالياً. لم يتغير السعر اليدوي.');fx.scale=+$('scale').value;delete fx.manual;remember();$('convert').close()}
+$('auto').onclick=()=>{if(!fx.live)return alert('لا يوجد سعر من المصدر حالياً. لم يتغير السعر اليدوي.');fx.scale=+$('scale').value;delete fx.manual;remember();$('convert').close()}
 const pad=n=>String(n).padStart(2,'0'),today=()=>{let d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())},current=()=>today().slice(0,7) 
 function migrate(v){
  if(v.version===2)return v
