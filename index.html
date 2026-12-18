@@ -144,10 +144,11 @@ function totals(period=month){
  const newest=(a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.i-a.i
  return {balances,saved:sums[2],remaining:Math.round((sums[1]-sums[0]-sums[2])*1e6)/1e6,out:sums[0],income:sums[1],rows:rows.sort(newest),deposits:deposits.sort(newest)}
 }
+const monthNames='يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر'.split(' ')
 function render(){
  exchangeInfo()
  const [y,m]=month.split('-').map(Number)
- $('month').textContent=new Date(y,m-1,1).toLocaleDateString('ar-SY',{month:'long',year:'numeric',numberingSystem:'latn'})
+ $('month').textContent=monthNames[m-1]+' '+y
  $('next').disabled=month>=current()
  const summary=totals(),{balances,out,income,rows,deposits,saved,remaining}=summary
  const cash=month===current()?remaining:totals(current()).remaining
