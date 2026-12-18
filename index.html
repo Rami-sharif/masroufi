@@ -6,7 +6,6 @@
 <style>
 *{box-sizing:border-box}body{margin:auto;background:#f6f7f1;color:#142f2b;max-width:560px;font:16px -apple-system,Arial,sans-serif;padding:calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
 button,input,select{font:inherit;color:inherit;border:none;border-radius:15px;background:white;padding:12px;min-height:44px;min-width:0}button{cursor:pointer;touch-action:manipulation;font-weight:600}button:active{transform:scale(.97)}button:disabled{opacity:.35}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:7px}h1{font-size:23px;margin:0}h2{font-size:18px;margin:18px 0 12px}nav{margin:12px 0}nav button{background:none;font-size:23px;padding:4px 14px}small{font-size:13px;color:#60716c;display:block;font-weight:400;margin:4px 0}
-.card{background:radial-gradient(ellipse at 0 0,#346456,transparent 58%),#142f2b;color:white;padding:20px;border-radius:26px;box-shadow:0 10px 24px #142f2b18}.card small{color:#d5e7db}.big{font-size:clamp(23px,7vw,34px);color:#c3f59c;display:block;margin:6px 0 14px}.card .row{flex-wrap:wrap;font-size:15px}.card button{background:#ffffff17;color:#cefea8;font-size:14px}.line{height:1px;background:#ffffff30;margin:14px 0}
 .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.grid button{font-size:14px;padding:11px 1px;border:1px solid #e8ebe3}.grid span{display:block;font-size:22px;margin-bottom:6px}.green{background:#c3f59c!important;color:#16382b}
 .panel{border-radius:20px;background:white;padding:14px;margin-top:12px}.item{width:100%;text-align:right;padding:12px 0;border-radius:0;border-bottom:1px solid #eee;font-size:15px}.item span{overflow-wrap:anywhere;flex:1}.item b{direction:ltr;max-width:52%;overflow-wrap:anywhere}.plus{color:#147552}
 dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px;width:min(95%,460px);max-height:90dvh}dialog::backdrop{background:#051f1dc2}form{display:grid;gap:12px}input,select{width:100%;margin-top:5px}#amount{font-size:26px;direction:ltr;text-align:center}.dark{background:#142f2b;color:white}#del{color:#ab392b}p{line-height:1.6;margin:8px 0}details{margin:18px 0}summary{cursor:pointer;font-weight:bold}progress{width:100%;accent-color:#338364;height:10px}#err{color:#a93526} [hidden]{display:none!important}
@@ -17,20 +16,27 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 .type0 b{color:#bd3441}.type1 b{color:#08784b}.type2 b{color:#2059ca}
 .pot{background:linear-gradient(125deg,#d9e8ff,#eff6ff);color:#163d80;border-radius:22px;padding:15px;margin-top:12px}
 #balance{font-size:25px;display:block;margin:4px 0;overflow-wrap:anywhere}#split{direction:ltr;text-align:right;color:#33558b}
-#opening{color:#2059ca;font-size:14px}#progress{accent-color:#a6e599}
+#opening{color:#2059ca;font-size:14px}
 #fields .when{display:grid;grid-template-columns:1.35fr 1fr;gap:10px}
 #fields label{display:block;min-width:0}input[type=time],input[type=date]{min-width:0;max-width:100%;padding:8px;appearance:none}
-#denom{width:37%}#form,#baseForm{grid-template-columns:minmax(0,1fr)}.card .row>div{max-width:100%;overflow-wrap:anywhere}
+#denom{width:37%}#form,#baseForm{grid-template-columns:minmax(0,1fr)}
+.summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.summary div{background:white;border-radius:18px;padding:13px 10px;text-align:center}
+.summary b{display:block;font-size:clamp(16px,4.7vw,22px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#income{color:#08784b}#out{color:#b7323a}
+#history{margin:12px 0 0;font-size:14px}#deposits{margin-top:8px}#deposits button{background:transparent;border-color:#cddbf1}
+#fx+h2{margin-top:4px}#split{direction:rtl}#list{margin-bottom:14px}
 </style>
 <header><h1>مصروفي <small><span id="unit">الليرة السورية · ل.س</span></small></h1><button id="backup">نسخة احتياطية</button></header>
-<section class="pot"><div class="row"><strong>الادخار · كل الأشهر</strong><button id="opening">الرصيد الافتتاحي ✎</button></div><b id="balance"></b><small id="split"></small></section>
+<section class="pot"><div class="row"><strong>مدّخراتي الحالية</strong><button id="opening">الرصيد الافتتاحي ✎</button></div><b id="balance"></b><small id="split"></small><details id="history"><summary>سجل الادخار</summary><div id="deposits"></div></details></section>
 <section class="grid" id="cats"><button id="addIn">دخل</button><button id="addOut">مصروف</button><button id="addSave">ادخار</button></section>
 <nav><button id="prev" aria-label="السابق">→</button><b id="month"></b><button id="next" aria-label="التالي">←</button></nav>
-<section class="card"><small id="caption"></small><b class="big" id="left"></b>
-<div class="row"><div><small>الدخل</small><b id="income"></b></div><div><small>المصاريف</small><b id="out"></b></div><div><small>ادخار الشهر</small><b id="saved"></b></div></div>
-<div class="line"></div><div class="row"><div><small id="dailyTitle">متاح اليوم</small><b id="daily"></b></div><button id="goal"></button></div><progress id="progress" max="1"></progress><small id="remaining"></small></section>
-<div class="row" id="fx"><button id="currency">عرض بالدولار</button><button id="exchange">سعر الصرف ⇄</button></div><details class="panel"><summary>تقرير الشهر وسعر الصرف</summary><p id="status"></p><small>المتاح يخصم المبلغ المدّخر أو هدف الشهر، أيّهما أكبر. الرصيد الافتتاحي خارج حساب الشهر.</small><small id="source"></small></details>
-<h2>سجل العمليات</h2><section id="list" class="panel"></section>
+<section class="summary">
+<div><small>مجموع الدخل</small><b id="income"></b></div>
+<div><small>مجموع المصروف</small><b id="out"></b></div>
+</section>
+<div class="row" id="fx"><button id="currency">عرض بالدولار</button><button id="exchange">سعر الصرف ⇄</button></div>
+<h2>سجل الشهر</h2><section id="list" class="panel"></section>
 <small>البيانات على هالجهاز فقط. صدّر نسخة قبل مسح بيانات الموقع أو تغيير الجهاز.</small>
 <dialog id="edit"><form id="form"><header><b id="title"></b><button type="button" id="closeEdit">✕</button></header>
 <div class="row"><input aria-label="المبلغ" id="amount" inputmode="decimal" placeholder="المبلغ" required autocomplete="off"><select id="denom" aria-label="العملة"><option value="SYP">ل.س</option><option value="USD">USD $</option></select></div>
@@ -60,7 +66,7 @@ const fmt=n=>usd?'$'+(n/rate()).toLocaleString('en-US',{minimumFractionDigits:2,
 function exchangeInfo(){
  let q=quote(),txt=q?(fx.manual?'يدوي':'آخر سعر محفوظ • الليرة اليوم • '+q.city)+' · 1 USD = '+raw(rate())+' ل.س · وقت السعر '+new Date(q.time).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'})+(Date.now()-q.time>86400000?' · سعر قديم':''):'ما في سعر تلقائي متاح. أدخل سعر المبيع يدوياً.'
  if(q?.checked)txt+=' · آخر جلب '+new Date(q.checked).toLocaleString('ar-SY',{dateStyle:'short',timeStyle:'short',timeZone:'Asia/Damascus'})+' بتوقيت سوريا'
- $('source').textContent=$('rateInfo').textContent=txt
+ $('rateInfo').textContent=txt
  $('currency').textContent=usd?'عرض بالليرة':'عرض بالدولار'
  $('unit').textContent=usd?'دولار أمريكي · USD':fx.scale===100?'ليرة سورية قديمة':'ليرة سورية جديدة'
 }
@@ -105,45 +111,37 @@ if(previous&&JSON.parse(previous).version!==3){
  try{localStorage.setItem(key+'.beforeSavings',previous);save(db)}catch{alert('المساحة لا تكفي لحفظ الترقية. صدّر نسخة احتياطية.')}
 }
 function save(v){try{localStorage.setItem(key,JSON.stringify(v));db=v;return true}catch{alert('تعذّر الحفظ. تحقق من مساحة التخزين.');return false}}
-function goal(){return db.goals[Object.keys(db.goals).filter(k=>k<=month).sort().pop()]??0}
 function move(n){let d=new Date(month+'-01T12:00:00');d.setMonth(d.getMonth()+n);month=d.getFullYear()+'-'+pad(d.getMonth()+1);render()}
 $('prev').onclick=()=>move(-1);$('next').onclick=()=>move(1)
 function totals(){
- const balances={...db.base},sums=[0,0,0],rows=[]
+ const balances={...db.base},sums=[0,0],rows=[],deposits=[]
  db.rows.forEach((r,i)=>{
   if(r.date>today())return
-  if(r.c===2)balances[r.u]+=r.n
+  if(r.c===2){balances[r.u]+=r.n;deposits.push({...r,i});return}
   if(r.date.slice(0,7)===month){sums[r.c]+=value(r);rows.push({...r,i})}
  })
- rows.sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.i-a.i)
- const [out,income,saved]=sums,net=income-out,left=net-Math.max(saved,goal())
- return {balances,out,income,saved,net,left,rows}
+ const newest=(a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.i-a.i
+ return {balances,out:sums[0],income:sums[1],rows:rows.sort(newest),deposits:deposits.sort(newest)}
 }
 function render(){
  exchangeInfo()
- const [y,m]=month.split('-').map(Number),days=new Date(y,m,0).getDate()-Number(today().slice(-2))+1
+ const [y,m]=month.split('-').map(Number)
  $('month').textContent=new Date(y,m-1,1).toLocaleDateString('ar-SY',{month:'long',year:'numeric',numberingSystem:'latn'})
  $('next').disabled=month>=current()
- let {balances,out,income,saved,net,left,rows}=totals()
+ let {balances,out,income,rows,deposits}=totals()
  $('balance').textContent=display(balances.SYP+balances.USD*rate())
- $('split').textContent=money(balances.SYP,'SYP')+'  +  '+money(balances.USD,'USD')
- $('caption').textContent=left<0?'العجز بعد تخصيص الادخار':'المتاح بعد تخصيص الادخار'
- $('left').textContent=display(Math.abs(left));$('left').style.color=left<0?'#ffbfaa':''
- for(let [k,v] of Object.entries({income,out,saved}))$(k).textContent=display(v)
- $('goal').textContent=goal()?'الهدف الشهري '+display(goal())+' ✎':'＋ هدف شهري'
- $('dailyTitle').textContent=month===current()?'المتاح يومياً':'الصافي قبل الادخار'
- $('daily').textContent=display(month===current()?Math.max(0,Math.floor(left/days*100)/100):net)
- $('status').textContent='صافي الدخل بعد المصاريف '+display(net)+' · المتبقي بعد تحويلات الادخار '+display(net-saved)
- $('progress').hidden=!goal()
- $('progress').value=goal()?Math.min(1,saved/goal()):0
- $('remaining').textContent=goal()?(saved>=goal()?'حققت هدف الشهر ✓':'باقي للهدف '+display(goal()-saved)):''
- $('list').textContent=rows.length?'':'لسّا ما سجّلت عمليات بهالشهر.'
- for(let r of rows){
+ const breakdown=b=>[b.USD?'⁦'+money(b.USD,'USD')+'⁩':'',b.SYP?money(b.SYP,'SYP'):''].filter(Boolean).join('  +  ')
+ $('split').textContent=breakdown(balances)
+ $('income').textContent=display(income)
+ $('out').textContent=display(out)
+ $('deposits').textContent=breakdown(db.base)?'الرصيد الافتتاحي · '+breakdown(db.base):deposits.length?'':'ما سجّلت مدّخرات بعد.'
+ $('list').textContent=rows.length?'':'لسّا ما سجّلت دخل أو مصروف بهالشهر.'
+ for(let r of [...rows,...deposits]){
   let b=document.createElement('button');b.className='row item type'+r.c
   b.innerHTML='<span>'+names[r.c]+'<small></small></span><b></b>'
-  b.querySelector('small').textContent=r.date.slice(8)+' / '+pad(m)+(r.time?' · '+r.time:'')+(r.note?' · '+r.note:'')
+  b.querySelector('small').textContent='⁦'+r.date+(r.time?' · '+r.time:'')+'⁩'+(r.note?' · '+r.note:'')
   b.querySelector('b').textContent=(r.c===0?'− ':'+ ')+money(r.n,r.u)
-  b.onclick=()=>openForm(r.c,r.i);$('list').append(b)
+  b.onclick=()=>openForm(r.c,r.i);$(r.c===2?'deposits':'list').append(b)
  }
 }
 function number(s){
@@ -152,15 +150,15 @@ function number(s){
 }
 function preview(){
  let n=number($('amount').value),d=$('denom').value==='USD'
- $('hint').textContent=kind<0?'بالليرة السورية. يسري اعتباراً من الشهر المعروض.':valid(n)&&n>0?'≈ '+money(d?n*rate():n/rate(),d?'SYP':'USD'):kind===2?'تزيد مدّخراتك وتنقص من المتاح للصرف.':''
+ $('hint').textContent=valid(n)&&n>0?'≈ '+money(d?n*rate():n/rate(),d?'SYP':'USD'):kind===2?'تُضاف لمدّخراتك فقط، ولا تغيّر دخل الشهر أو مصروفه.':''
 }
 $('amount').oninput=$('denom').onchange=preview
 function openForm(c,i=-1){
  index=i;kind=c;let r=db.rows[i]
- $('title').textContent=c<0?'هدف الادخار الشهري':(r?'تعديل · ':'')+names[c]
- $('amount').value=c<0?goal()||'':r?.n||''
- $('denom').value=c<0?'SYP':r?.u||(usd?'USD':'SYP')
- $('denom').hidden=$('fields').hidden=c<0
+ $('title').textContent=(r?'تعديل · ':'')+names[c]
+ $('amount').value=r?.n||''
+ $('denom').value=r?.u||(usd?'USD':'SYP')
+
  $('note').value=r?.note||''
  $('date').value=r?.date||today();$('date').max=today()
  $('time').value=r?.time||clock()
@@ -168,17 +166,15 @@ function openForm(c,i=-1){
  preview();$('edit').showModal();$('amount').focus();$('amount').select()
 }
 $('addIn').onclick=()=>openForm(1);$('addOut').onclick=()=>openForm(0);$('addSave').onclick=()=>openForm(2)
-$('goal').onclick=()=>openForm(-1);$('closeEdit').onclick=()=>$('edit').close()
+$('closeEdit').onclick=()=>$('edit').close()
 $('form').onsubmit=e=>{
  e.preventDefault()
  let n=number($('amount').value),v=copy(db),date=$('date').value
- if(!valid(n)||(!n&&kind>=0))return $('err').textContent='اكتب المبلغ دون فواصل آلاف، مع منزلتين عشريتين كحد أقصى.'
- if(kind<0)v.goals[month]=n
- else{
+ if(!valid(n)||!n)return $('err').textContent='اكتب المبلغ دون فواصل آلاف، مع منزلتين عشريتين كحد أقصى.'
+
   if(!date||date>today()||date<'1900-01-01'||!$('time').value)return $('err').textContent='تحقق من التاريخ والوقت.'
   v.rows[index<0?v.rows.length:index]={n,c:kind,u:$('denom').value,note:$('note').value.trim(),date,time:$('time').value}
- }
- if(save(v)){if(kind>=0)month=date.slice(0,7);$('edit').close();render()}
+ if(save(v)){if(kind!==2)month=date.slice(0,7);else $('history').open=true;$('edit').close();render()}
 }
 $('del').onclick=()=>{
  if(!confirm('حذف هالعملية وتعديل الرصيد؟'))return
