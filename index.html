@@ -92,7 +92,7 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <label>سعر مبيع دولار واحد بوحدة السجل<input id="rate" inputmode="decimal" placeholder="أدخل سعر المبيع"></label>
 <p><label>المبلغ بالليرة<input id="calc" inputmode="decimal" placeholder="0"></label></p><p id="result"></p>
 <button id="apply" class="dark">حفظ السعر اليدوي</button> <button id="auto">اعتماد سعر المصدر</button>
-<small>جلب السعر مجدول ٣ مرات يومياً. قد يبقى السعر نفسه عند المصدر. الاعتماد الدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى العمليات بعملتها الأصلية.</small></dialog>
+<small>جلب السعر مجدول ٣ مرات يومياً. قد يبقى السعر نفسه عند المصدر. العرض بالدولار تقديري لكل الأشهر بسعر العرض الحالي. تبقى العمليات بعملتها الأصلية.</small></dialog>
 <script>
 const $=id=>document.getElementById(id),key='masroufi.pwa.v1',names=['مصروف','دخل','ادخار']
 const digits=s=>String(s).trim().replace(/[٠-٩]/g,x=>x.charCodeAt(0)-1632).replace(/[۰-۹]/g,x=>x.charCodeAt(0)-1776)
@@ -164,6 +164,10 @@ function isPrior(r){
  return false
 }
 function lastMonth(){return db.rows.reduce((end,r)=>r.date.slice(0,7)>end?r.date.slice(0,7):end,current())}
+function reservedExpenses(){
+ const day=today()
+ return db.rows.reduce((sum,r)=>r.c===0&&r.date>day?sum+value(r):sum,0)
+}
 function totals(period=month){
  const balances={...db.base},sums=[0,0,0],rows=[],pending=[],deposits=[]
  db.rows.forEach((r,i)=>{
@@ -182,7 +186,9 @@ function render(){
  $('next').disabled=month>=lastMonth()
  const summary=totals(),{balances,out,income,deposits,saved,remaining}=summary
  const rows=[...summary.pending,...summary.rows]
- const cash=month===current()?remaining:totals(current()).remaining
+ const reserved=reservedExpenses()
+ const cash=Math.round(((month===current()?remaining:totals(current()).remaining)-reserved)*1e6)/1e6
+ $('cashNote').textContent=reserved?'مخصوم من المتاح للمصاريف المجدولة: '+display(reserved):'دخل الشهر ناقص المصروف والادخار من الدخل'
  const formatCash=(n,dollar)=> (n<0?'−':'')+money(Math.abs(n)/(dollar?rate():1),dollar?'USD':'SYP')
  $('available').textContent=formatCash(cash,usd)
  $('equiv').textContent='≈ ⁦'+formatCash(cash,!usd)+'⁩'
@@ -196,7 +202,7 @@ function render(){
  $('list').textContent=rows.length?'':'لسّا ما سجّلت عمليات بهالشهر.'
  for(const [target,entries] of [['list',rows],['deposits',deposits]])for(const r of entries){
   let b=document.createElement('button');b.className='row item type'+r.c
-  b.innerHTML='<span>'+(classified(r)?r.category+' · '+r.sub:isPrior(r)?'ادخار سابق':names[r.c])+'<small></small></span><b></b>'
+  b.innerHTML='<span>'+(r.date>today()?'<em class="scheduled">'+(r.c===0?'مجدولة · مخصومة':'مجدولة')+'</em> ':'')+(classified(r)?r.category+' · '+r.sub:isPrior(r)?'ادخار سابق':names[r.c])+'<small></small></span><b></b>'
   b.querySelector('small').textContent='⁦'+r.date+(r.time?' · '+r.time:'')+'⁩'+(r.note?' · '+r.note:'')
   b.querySelector('b').textContent=(r.c===0?'− ':r.c===2&&target==='list'?(isPrior(r)?'':'− '):'+ ')+money(r.n,r.u)
   b.onclick=()=>openForm(r.c,r.i);$(target).append(b)
@@ -252,7 +258,10 @@ function drawReport(){
  reportLine(top,'','الدخل',display(income))
  reportLine(top,'spent','المصروف',display(out))
  reportLine(top,'stored','الادخار من الدخل',display(saved))
- reportLine(top,'rest','المتبقي',(remaining<0?'− ':'')+display(Math.abs(remaining)))
+ const reserved=month===current()?reservedExpenses():0
+ if(reserved)reportLine(top,'spent','محجوز للمصاريف القادمة',display(reserved))
+ const available=Math.round((remaining-reserved)*1e6)/1e6
+ reportLine(top,'rest','المتبقي',(available<0?'− ':'')+display(Math.abs(available)))
  if(pending.length)reportNode(box,'small','','العمليات المجدولة بتدخل بالتقرير عند حلول تاريخها.')
  if(out>0){
   reportNode(box,'h3','','توزيع المصروف')
@@ -310,6 +319,7 @@ function drawCategories(){
  chips('subs',groups.get(category)||[],sub,label=>{sub=label})
 }
 function scheduleHint(){
+ $('scheduleHint').textContent=kind===0?'ينخصم المبلغ فوراً من المتاح، ويدخل في مصروف الشهر بتاريخ الدفعة بدون خصم إضافي.':'رح تنحسب العملية بتاريخها.'
  $('scheduleHint').hidden=$('date').value<=today()
 }
 $('date').oninput=$('date').onchange=scheduleHint
