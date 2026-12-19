@@ -40,6 +40,26 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 #classify button[aria-pressed=true]{background:#163b34;color:white;border-color:#163b34}
 #classify small{margin:9px 0 6px}
 #classify #subs:has(:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
+#reportBtn{width:100%;margin-top:10px;background:#163b34;color:white;display:flex;align-items:center;justify-content:center;gap:10px;font-size:17px}
+#report{padding:0 15px 20px;overscroll-behavior:contain}
+#report header{position:sticky;top:0;background:#f6f7f1;padding:12px 0 6px;z-index:1}
+#report nav{margin:0 0 8px}#report h3{margin:18px 0 10px;font-size:17px}
+#report .group,#report .overview{background:white;border-radius:17px;margin:12px 0;padding:4px 13px}
+#report .overview .row,#report .mainLine{padding:9px 0}
+#report .spent{color:#ac3037}#report .stored{color:#2152ae}
+#report .rest{border-top:1px solid #dde4de;font-weight:bold}
+#report b{overflow-wrap:anywhere;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+#report .distribution{display:flex;height:12px;border-radius:8px;overflow:hidden;margin-bottom:8px}
+#report small{line-height:1.55}
+#report .branch{margin:0;border-top:1px solid #eef0ea}
+#report .stored .branch{border:0}
+#report summary{display:flex;align-items:center;gap:8px;padding:13px 0;font-weight:400}
+#report summary::-webkit-details-marker{display:none}
+#report summary:before{content:'＋';color:#62766e}
+#report details[open] summary:before{content:'−'}
+#report summary b{margin-inline-start:auto}
+#report .operation{width:100%;border-radius:10px;background:#f5f7f4;padding:10px;margin-bottom:6px;font-size:14px;text-align:right;overflow-wrap:anywhere}
+#report .operation span{direction:ltr}
 </style>
 <header><h1>مصروفي <small><span id="unit">دولار أمريكي · USD</span></small></h1><button id="backup">نسخة احتياطية</button></header>
 <section id="cash" aria-live="polite"><strong>المتاح للصرف هذا الشهر</strong><b id="available" dir="auto"></b><span id="equiv"></span><small id="cashNote">دخل الشهر ناقص المصروف والادخار من الدخل</small></section>
@@ -51,6 +71,8 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <div><small>مجموع المصروف</small><b id="out"></b></div>
 <div><small>ادخار من الدخل</small><b id="saved"></b></div>
 </section>
+<button id="reportBtn"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.7" stroke-linecap="round" aria-hidden="true"><path d="M4 16V10M10 16V4M16 16V7"/></svg>وين راحت مصرياتي؟</button>
+<dialog id="report" aria-labelledby="reportTitle"><header><b id="reportTitle">وين راحت مصرياتي؟</b><button id="reportClose" aria-label="إغلاق">✕</button></header><nav><button id="reportPrev" aria-label="الشهر السابق">→</button><b id="reportMonth"></b><button id="reportNext" aria-label="الشهر التالي">←</button></nav><div id="reportBody"></div></dialog>
 <div class="row" id="fx"><button id="currency">اعتماد الليرة السورية</button><button id="exchange">سعر الصرف ⇄</button></div>
 <h2>سجل الشهر</h2><section id="list" class="panel"></section>
 <small>البيانات على هالجهاز فقط. صدّر نسخة قبل مسح بيانات الموقع أو تغيير الجهاز.</small>
@@ -176,7 +198,82 @@ function render(){
   b.querySelector('b').textContent=(r.c===0?'− ':r.c===2&&target==='list'?(isPrior(r)?'':'− '):'+ ')+money(r.n,r.u)
   b.onclick=()=>openForm(r.c,r.i);$(target).append(b)
  }
+ if($('report').open)drawReport()
 }
+function breakdownFor(period){
+ const data=totals(period),expenses=data.rows.filter(r=>r.c===0)
+ const sum=items=>items.reduce((a,r)=>a+value(r),0)
+ const sections=Array.from(groups,([label,children],i)=>{
+  const items=expenses.filter(r=>classified(r)&&r.category===label)
+  const parts=children.map(name=>{
+   const entries=items.filter(r=>r.sub===name)
+   return {name,entries,total:sum(entries)}
+  })
+  return {label,parts,total:sum(items),color:['#087863','#ad542d','#7845a6'][i]}
+ })
+ const missing=expenses.filter(r=>!classified(r))
+ if(missing.length)sections.push({label:'مصاريف بلا تصنيف',color:'#656d75',total:sum(missing),parts:[{name:'العمليات',entries:missing,total:sum(missing)}]})
+ return {...data,sections,transfers:data.rows.filter(r=>r.c===2&&!isPrior(r))}
+}
+function reportNode(parent,tag,cls,label){
+ const el=document.createElement(tag);el.className=cls
+ if(label!==undefined)el.textContent=label
+ parent.append(el);return el
+}
+function reportLine(parent,cls,name,amount){
+ const line=reportNode(parent,'div','row '+cls)
+ reportNode(line,'span','',name)
+ reportNode(line,'b','',amount)
+ return line
+}
+function drill(box,name,total,entries){
+ if(!entries.length)return
+ const d=reportNode(box,'details','branch')
+ const label=reportNode(d,'summary','')
+ reportNode(label,'span','',name)
+ reportNode(label,'b','',display(total))
+ for(const r of entries){
+  const btn=reportNode(d,'button','operation')
+  reportLine(btn,'',r.date+(r.time?' · '+r.time:''),money(r.n,r.u))
+  if(r.note)reportNode(btn,'small','',r.note)
+  btn.onclick=()=>{$('report').close();openForm(r.c,r.i)}
+ }
+}
+function drawReport(){
+ const box=$('reportBody')
+ box.textContent=''
+ $('reportMonth').textContent=$('month').textContent
+ $('reportNext').disabled=month>=current()
+ const {out,saved,remaining,income,sections,transfers}=breakdownFor(month)
+ const top=reportNode(box,'section','overview')
+ reportLine(top,'','الدخل',display(income))
+ reportLine(top,'spent','المصروف',display(out))
+ reportLine(top,'stored','الادخار من الدخل',display(saved))
+ reportLine(top,'rest','المتبقي',(remaining<0?'− ':'')+display(Math.abs(remaining)))
+ if(out>0){
+  reportNode(box,'h3','','توزيع المصروف')
+  const bar=reportNode(box,'div','distribution')
+  for(const s of sections)if(s.total>0){
+   const slice=reportNode(bar,'div','');slice.style.width=s.total/out*100+'%';slice.style.background=s.color
+  }
+  reportNode(box,'small','','اضغط على أي فرع لعرض عملياته وملاحظاتها.')
+  for(const s of sections)if(s.total>0){
+   const group=reportNode(box,'section','group')
+   const line=reportLine(group,'mainLine',s.label,display(s.total))
+   line.style.color=s.color
+   const percent=s.total/out*100
+   reportNode(line.querySelector('span'),'small','', (percent<0.1?'أقل من 0.1':Number(percent.toFixed(1)))+'٪ من المصروف')
+   for(const p of s.parts)drill(group,p.name,p.total,p.entries)
+  }
+ }else reportNode(box,'p','','ما في مصاريف مسجّلة بهالشهر.')
+ if(transfers.length)drill(reportNode(box,'section','group stored'),'دفعات الادخار',saved,transfers)
+ reportNode(box,'small','foot','الادخار منفصل عن المصروف. المدّخرات السابقة والرصيد الافتتاحي خارج حساب الشهر. التحويل بسعر العرض الحالي، وكل عملية بتظهر بعملتها الأصلية.')
+}
+$('reportBtn').onclick=()=>{drawReport();$('report').showModal();$('report').scrollTop=0}
+$('reportClose').onclick=()=>$('report').close()
+$('reportPrev').onclick=()=>move(-1)
+$('reportNext').onclick=()=>move(1)
+
 function number(s){
  let t=digits(s).replace(/٫/g,'.');if(/^\d{1,3}([,٬ ]\d{3})+(\.\d{1,2})?$/.test(t))t=t.replace(/[,٬ ]/g,'');else t=t.replace(',','.')
  return /^\d{1,12}(\.\d{1,2})?$/.test(t)?Number(t):NaN
