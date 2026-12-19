@@ -60,6 +60,7 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 #report summary b{margin-inline-start:auto}
 #report .operation{width:100%;border-radius:10px;background:#f5f7f4;padding:10px;margin-bottom:6px;font-size:14px;text-align:right;overflow-wrap:anywhere}
 #report .operation span{direction:ltr}
+#scheduleHint,.scheduled{color:#86510a;background:#fff2cf;border-radius:8px;padding:5px 8px} .scheduled{font-size:12px;display:inline-block;margin:3px 0 3px 6px}
 </style>
 <header><h1>مصروفي <small><span id="unit">دولار أمريكي · USD</span></small></h1><button id="backup">نسخة احتياطية</button></header>
 <section id="cash" aria-live="polite"><strong>المتاح للصرف هذا الشهر</strong><b id="available" dir="auto"></b><span id="equiv"></span><small id="cashNote">دخل الشهر ناقص المصروف والادخار من الدخل</small></section>
@@ -79,7 +80,7 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <dialog id="edit"><form id="form"><header><b id="title"></b><button type="button" id="closeEdit">✕</button></header>
 <div class="row"><input aria-label="المبلغ" id="amount" inputmode="decimal" placeholder="المبلغ" required autocomplete="off"><select id="denom" aria-label="العملة"><option value="SYP">ل.س</option><option value="USD">USD $</option></select></div>
 <div id="fields"><div id="classify"><small id="mainLabel">نوع المصروف</small><div class="options" id="groups" role="group" aria-labelledby="mainLabel"></div><div id="subGroup"><small id="subLabel">التصنيف الفرعي</small><div class="options" id="subs" role="group" aria-labelledby="subLabel"></div></div></div><input id="note" placeholder="ملاحظة اختيارية" maxlength="160"><div class="when"><label>التاريخ<input id="date" type="date" min="1900-01-01" required></label><label>الوقت<input id="time" type="time" required></label></div><label id="priorRow"><input type="checkbox" id="prior">مدّخرات سابقة، لا تخصمها من الدخل</label></div>
-<small id="hint"></small><div id="err"></div><button class="dark">حفظ</button><button type="button" id="del">حذف العملية</button></form></dialog>
+<small id="scheduleHint" hidden>دفعة مجدولة. رح تنحسب تلقائياً بتاريخها، بدون تحويل أي أموال.</small><small id="hint"></small><div id="err"></div><button class="dark">حفظ</button><button type="button" id="del">حذف العملية</button></form></dialog>
 <dialog id="start"><form id="baseForm"><header><b>رصيد الادخار الافتتاحي</b><button type="button" onclick="this.closest('dialog').close()">✕</button></header>
 <small>أدخل مدّخراتك السابقة فقط. نضيف إليها كل عمليات الادخار المسجّلة. تعديل الرصيد يستبدل القيمة الافتتاحية.</small>
 <label>ليرة سورية جديدة<input id="syp" inputmode="decimal" placeholder="0"></label><label>دولار أمريكي<input id="dollars" inputmode="decimal" placeholder="0"></label>
@@ -162,23 +163,25 @@ function isPrior(r){
  if(typeof r.prior==='boolean')return r.prior
  return false
 }
+function lastMonth(){return db.rows.reduce((end,r)=>r.date.slice(0,7)>end?r.date.slice(0,7):end,current())}
 function totals(period=month){
- const balances={...db.base},sums=[0,0,0],rows=[],deposits=[]
+ const balances={...db.base},sums=[0,0,0],rows=[],pending=[],deposits=[]
  db.rows.forEach((r,i)=>{
-  if(r.date>today())return
+  if(r.date>today()){if(r.date.startsWith(period))pending.push({...r,i});return}
   if(r.c===2){balances[r.u]+=r.n;deposits.push({...r,i})}
   if(r.date.slice(0,7)===period){if(!isPrior(r))sums[r.c]+=value(r);rows.push({...r,i})}
  })
  const newest=(a,b)=>(b.date+b.time).localeCompare(a.date+a.time)||b.i-a.i
- return {balances,saved:sums[2],remaining:Math.round((sums[1]-sums[0]-sums[2])*1e6)/1e6,out:sums[0],income:sums[1],rows:rows.sort(newest),deposits:deposits.sort(newest)}
+ return {pending:pending.sort((a,b)=>newest(b,a)),balances,saved:sums[2],remaining:Math.round((sums[1]-sums[0]-sums[2])*1e6)/1e6,out:sums[0],income:sums[1],rows:rows.sort(newest),deposits:deposits.sort(newest)}
 }
 const monthNames='يناير فبراير مارس أبريل مايو يونيو يوليو أغسطس سبتمبر أكتوبر نوفمبر ديسمبر'.split(' ')
 function render(){
  exchangeInfo()
  const [y,m]=month.split('-').map(Number)
  $('month').textContent=monthNames[m-1]+' '+y
- $('next').disabled=month>=current()
- const summary=totals(),{balances,out,income,rows,deposits,saved,remaining}=summary
+ $('next').disabled=month>=lastMonth()
+ const summary=totals(),{balances,out,income,deposits,saved,remaining}=summary
+ const rows=[...summary.pending,...summary.rows]
  const cash=month===current()?remaining:totals(current()).remaining
  const formatCash=(n,dollar)=> (n<0?'−':'')+money(Math.abs(n)/(dollar?rate():1),dollar?'USD':'SYP')
  $('available').textContent=formatCash(cash,usd)
@@ -243,13 +246,14 @@ function drawReport(){
  const box=$('reportBody')
  box.textContent=''
  $('reportMonth').textContent=$('month').textContent
- $('reportNext').disabled=month>=current()
- const {out,saved,remaining,income,sections,transfers}=breakdownFor(month)
+ $('reportNext').disabled=month>=lastMonth()
+ const {out,saved,remaining,income,sections,transfers,pending}=breakdownFor(month)
  const top=reportNode(box,'section','overview')
  reportLine(top,'','الدخل',display(income))
  reportLine(top,'spent','المصروف',display(out))
  reportLine(top,'stored','الادخار من الدخل',display(saved))
  reportLine(top,'rest','المتبقي',(remaining<0?'− ':'')+display(Math.abs(remaining)))
+ if(pending.length)reportNode(box,'small','','العمليات المجدولة بتدخل بالتقرير عند حلول تاريخها.')
  if(out>0){
   reportNode(box,'h3','','توزيع المصروف')
   const bar=reportNode(box,'div','distribution')
@@ -305,6 +309,10 @@ function drawCategories(){
  $('subGroup').hidden=!category
  chips('subs',groups.get(category)||[],sub,label=>{sub=label})
 }
+function scheduleHint(){
+ $('scheduleHint').hidden=$('date').value<=today()
+}
+$('date').oninput=$('date').onchange=scheduleHint
 function openForm(c,i=-1){
  index=i;kind=c;let r=db.rows[i]
  $('classify').hidden=c!==0
@@ -316,7 +324,7 @@ function openForm(c,i=-1){
  $('denom').value=r?.u||(usd?'USD':'SYP')
 
  $('note').value=r?.note||''
- $('date').value=r?.date||today();$('date').max=today()
+ $('date').value=r?.date||today();scheduleHint()
  $('time').value=r?.time||clock()
  $('del').hidden=!r;$('err').textContent=''
  preview();$('edit').showModal();$('amount').focus();$('amount').select()
@@ -328,7 +336,7 @@ $('form').onsubmit=e=>{
  let n=number($('amount').value),v=copy(db),date=$('date').value
  if(!valid(n)||!n)return $('err').textContent='اكتب المبلغ دون فواصل آلاف، مع منزلتين عشريتين كحد أقصى.'
 
-  if(!date||date>today()||date<'1900-01-01'||!$('time').value)return $('err').textContent='تحقق من التاريخ والوقت.'
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<'1900-01-01'||!$('time').value)return $('err').textContent='تحقق من التاريخ والوقت.'
   if(kind===0&&(index<0||category)&&!groups.get(category)?.includes(sub))return $('err').textContent=category?'اختر التصنيف الفرعي.':'اختر نوع المصروف والتصنيف الفرعي.'
   v.rows[index<0?v.rows.length:index]={n,c:kind,...(kind===0&&category?{category,sub}:{}),...(kind===2?{prior:$('prior').checked}:{}),u:$('denom').value,note:$('note').value.trim(),date,time:$('time').value}
  if(save(v)){month=date.slice(0,7);$('edit').close();render()}
@@ -353,7 +361,7 @@ $('upload').onchange=async e=>{
  try{
  let v=JSON.parse(await e.target.files[0].text())
  if(![undefined,1,2,3].includes(v.version)||!Array.isArray(v.rows)||!v.goals||typeof v.goals!=='object'||Array.isArray(v.goals)||!Object.entries(v.goals).every(([k,n])=>/^\d{4}-(0[1-9]|1[012])$/.test(k)&&valid(n)))throw Error()
- if(!v.rows.every(r=>valid(r.n)&&r.n>0&&Number.isInteger(r.c)&&r.c>=0&&r.c<(v.version===3?3:v.version===2?4:8)&&typeof r.note==='string'&&typeof r.date==='string'&&r.date>='1900-01-01'&&r.date<=current()+'-31'&&new Date(r.date).toISOString().slice(0,10)===r.date))throw Error()
+ if(!v.rows.every(r=>valid(r.n)&&r.n>0&&Number.isInteger(r.c)&&r.c>=0&&r.c<(v.version===3?3:v.version===2?4:8)&&typeof r.note==='string'&&typeof r.date==='string'&&r.date>='1900-01-01'&&r.date<='9999-12-31'&&new Date(r.date).toISOString().slice(0,10)===r.date))throw Error()
  v=tagLegacy(migrate(v))
  if(v.rows.some(r=>(r.category!=null||r.sub!=null)&&!classified(r)))throw Error()
  if(!valid(v.base.SYP)||!valid(v.base.USD)||!v.rows.every(r=>['USD','SYP'].includes(r.u)&&typeof r.time==='string'&&/^(?:([01]\d|2[0-3]):[0-5]\d)?$/.test(r.time)))throw Error()
@@ -372,6 +380,10 @@ async function refresh(){
 }
 const initial={"value": 158.5, "city": "سوريا - عام", "time": 1797628298000, "checked": 1797635203696, "source": "https://sp-today.com/currencies"}
 if(!fx.live||fx.live.time<initial.time||fx.live.time===initial.time&&initial.checked>(fx.live.checked||0))fx.live=initial
+let daySeen=today()
+setInterval(()=>{if(!document.hidden&&daySeen!==today()){
+ daySeen=today();if(month===last)month=current();last=current();render();scheduleHint()
+}},30000)
 let last=current();document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('edit').open&&!$('start').open){if(month===last)month=current();last=current();render();refresh()}})
 render();refresh();setInterval(refresh,300000);if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 </script></html>
