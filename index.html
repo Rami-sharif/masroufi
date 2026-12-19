@@ -34,6 +34,12 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 #cashNote{border-top:1px solid #edf0ea;padding-top:9px;margin-top:9px!important}
 .summary div{min-width:0}.summary b{unicode-bidi:isolate}#cash b{font-variant-numeric:tabular-nums}
 .summary div:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}
+#classify{margin-top:12px}
+#classify .options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+#classify button{font-size:14px;padding:6px 2px;border-radius:12px;border:1px solid #dde3da}
+#classify button[aria-pressed=true]{background:#163b34;color:white;border-color:#163b34}
+#classify small{margin:9px 0 6px}
+#classify #subs:has(:nth-child(4)){grid-template-columns:repeat(2,minmax(0,1fr))}
 </style>
 <header><h1>مصروفي <small><span id="unit">دولار أمريكي · USD</span></small></h1><button id="backup">نسخة احتياطية</button></header>
 <section id="cash" aria-live="polite"><strong>المتاح للصرف هذا الشهر</strong><b id="available" dir="auto"></b><span id="equiv"></span><small id="cashNote">دخل الشهر ناقص المصروف والادخار من الدخل</small></section>
@@ -50,7 +56,7 @@ dialog{background:#f6f7f1;color:inherit;border:0;border-radius:25px;padding:20px
 <small>البيانات على هالجهاز فقط. صدّر نسخة قبل مسح بيانات الموقع أو تغيير الجهاز.</small>
 <dialog id="edit"><form id="form"><header><b id="title"></b><button type="button" id="closeEdit">✕</button></header>
 <div class="row"><input aria-label="المبلغ" id="amount" inputmode="decimal" placeholder="المبلغ" required autocomplete="off"><select id="denom" aria-label="العملة"><option value="SYP">ل.س</option><option value="USD">USD $</option></select></div>
-<div id="fields"><input id="note" placeholder="ملاحظة اختيارية" maxlength="160"><div class="when"><label>التاريخ<input id="date" type="date" min="1900-01-01" required></label><label>الوقت<input id="time" type="time" required></label></div><label id="priorRow"><input type="checkbox" id="prior">مدّخرات سابقة، لا تخصمها من الدخل</label></div>
+<div id="fields"><div id="classify"><small id="mainLabel">نوع المصروف</small><div class="options" id="groups" role="group" aria-labelledby="mainLabel"></div><div id="subGroup"><small id="subLabel">التصنيف الفرعي</small><div class="options" id="subs" role="group" aria-labelledby="subLabel"></div></div></div><input id="note" placeholder="ملاحظة اختيارية" maxlength="160"><div class="when"><label>التاريخ<input id="date" type="date" min="1900-01-01" required></label><label>الوقت<input id="time" type="time" required></label></div><label id="priorRow"><input type="checkbox" id="prior">مدّخرات سابقة، لا تخصمها من الدخل</label></div>
 <small id="hint"></small><div id="err"></div><button class="dark">حفظ</button><button type="button" id="del">حذف العملية</button></form></dialog>
 <dialog id="start"><form id="baseForm"><header><b>رصيد الادخار الافتتاحي</b><button type="button" onclick="this.closest('dialog').close()">✕</button></header>
 <small>أدخل مدّخراتك السابقة فقط. نضيف إليها كل عمليات الادخار المسجّلة. تعديل الرصيد يستبدل القيمة الافتتاحية.</small>
@@ -165,7 +171,7 @@ function render(){
  $('list').textContent=rows.length?'':'لسّا ما سجّلت عمليات بهالشهر.'
  for(const [target,entries] of [['list',rows],['deposits',deposits]])for(const r of entries){
   let b=document.createElement('button');b.className='row item type'+r.c
-  b.innerHTML='<span>'+(isPrior(r)?'ادخار سابق':names[r.c])+'<small></small></span><b></b>'
+  b.innerHTML='<span>'+(classified(r)?r.category+' · '+r.sub:isPrior(r)?'ادخار سابق':names[r.c])+'<small></small></span><b></b>'
   b.querySelector('small').textContent='⁦'+r.date+(r.time?' · '+r.time:'')+'⁩'+(r.note?' · '+r.note:'')
   b.querySelector('b').textContent=(r.c===0?'− ':r.c===2&&target==='list'?(isPrior(r)?'':'− '):'+ ')+money(r.n,r.u)
   b.onclick=()=>openForm(r.c,r.i);$(target).append(b)
@@ -180,8 +186,33 @@ function preview(){
  $('hint').textContent=valid(n)&&n>0?'≈ '+money(d?n*rate():n/rate(),d?'SYP':'USD'):kind===2?'الادخار من الدخل ينقص المتاح للصرف فقط.':''
 }
 $('amount').oninput=$('denom').onchange=preview
+const groups=new Map([
+ ['مصروف شخصي',['لبس','أكل','لعب','غير ذلك']],
+ ['مصروف البيت',['جنى','ماما','غير ذلك']],
+ ['مصروف شغل',['اشتراك AI','اشتراك مكتب','باقة نت','غير ذلك']]
+])
+let category='',sub=''
+function classified(r){return r?.c===0&&groups.get(r.category)?.includes(r.sub)}
+function chips(id,labels,selected,choose){
+ const box=$(id);box.textContent=''
+ for(const label of labels){
+  const button=document.createElement('button')
+  button.type='button';button.textContent=label
+  button.setAttribute('aria-pressed',String(selected===label))
+  button.onclick=()=>{choose(label);$('err').textContent='';drawCategories()}
+  box.append(button)
+ }
+}
+function drawCategories(){
+ chips('groups',groups.keys(),category,label=>{if(category!==label)sub='';category=label})
+ $('subGroup').hidden=!category
+ chips('subs',groups.get(category)||[],sub,label=>{sub=label})
+}
 function openForm(c,i=-1){
  index=i;kind=c;let r=db.rows[i]
+ $('classify').hidden=c!==0
+ category=classified(r)?r.category:'';sub=classified(r)?r.sub:''
+ if(c===0)drawCategories()
  $('priorRow').hidden=c!==2;$('prior').checked=r?isPrior(r):false
  $('title').textContent=(r?'تعديل · ':'')+names[c]
  $('amount').value=r?.n||''
@@ -201,7 +232,8 @@ $('form').onsubmit=e=>{
  if(!valid(n)||!n)return $('err').textContent='اكتب المبلغ دون فواصل آلاف، مع منزلتين عشريتين كحد أقصى.'
 
   if(!date||date>today()||date<'1900-01-01'||!$('time').value)return $('err').textContent='تحقق من التاريخ والوقت.'
-  v.rows[index<0?v.rows.length:index]={n,c:kind,...(kind===2?{prior:$('prior').checked}:{}),u:$('denom').value,note:$('note').value.trim(),date,time:$('time').value}
+  if(kind===0&&(index<0||category)&&!groups.get(category)?.includes(sub))return $('err').textContent=category?'اختر التصنيف الفرعي.':'اختر نوع المصروف والتصنيف الفرعي.'
+  v.rows[index<0?v.rows.length:index]={n,c:kind,...(kind===0&&category?{category,sub}:{}),...(kind===2?{prior:$('prior').checked}:{}),u:$('denom').value,note:$('note').value.trim(),date,time:$('time').value}
  if(save(v)){month=date.slice(0,7);$('edit').close();render()}
 }
 $('del').onclick=()=>{
@@ -226,6 +258,7 @@ $('upload').onchange=async e=>{
  if(![undefined,1,2,3].includes(v.version)||!Array.isArray(v.rows)||!v.goals||typeof v.goals!=='object'||Array.isArray(v.goals)||!Object.entries(v.goals).every(([k,n])=>/^\d{4}-(0[1-9]|1[012])$/.test(k)&&valid(n)))throw Error()
  if(!v.rows.every(r=>valid(r.n)&&r.n>0&&Number.isInteger(r.c)&&r.c>=0&&r.c<(v.version===3?3:v.version===2?4:8)&&typeof r.note==='string'&&typeof r.date==='string'&&r.date>='1900-01-01'&&r.date<=current()+'-31'&&new Date(r.date).toISOString().slice(0,10)===r.date))throw Error()
  v=tagLegacy(migrate(v))
+ if(v.rows.some(r=>(r.category!=null||r.sub!=null)&&!classified(r)))throw Error()
  if(!valid(v.base.SYP)||!valid(v.base.USD)||!v.rows.every(r=>['USD','SYP'].includes(r.u)&&typeof r.time==='string'&&/^(?:([01]\d|2[0-3]):[0-5]\d)?$/.test(r.time)))throw Error()
  if(confirm('استبدال كل السجل والرصيد الافتتاحي بالنسخة؟')&&save(v)){$('files').close();render()}
  }catch{alert('الملف غير صالح. اختر نسخة من تطبيق الويب.')}finally{e.target.value=''}
